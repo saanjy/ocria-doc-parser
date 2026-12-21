@@ -45,6 +45,11 @@ Open http://localhost:5000 (override the port with `PORT`).
 4. PDF pages are rendered to PNG with PyMuPDF (images are served as-is); other file types get markdown only.
 5. The frontend overlays each item's `bbox` (`x`, `y`, `w`, `h` in page points, optional clockwise rotation `r`) on the page image using percentage coordinates derived from `page_width`/`page_height`.
 
+## Troubleshooting
+
+- **"Missing API key" error**: the file must be named exactly `.env` (on Windows, Notepad may save it as `.env.txt` — rename it), sit next to `app.py`, and the server must be restarted after creating or editing it. You can verify what the app sees at http://localhost:5000/api/status — it reports whether a key is configured, which API endpoint is used, and which `.env` files were found, without revealing the key. The server console also logs whether the key was loaded at startup.
+- **"Invalid API Key ... check your region" error**: LlamaParse keys are region-locked. If you signed up at `https://cloud.eu.llamaindex.ai`, add `LLAMA_API_BASE=https://api.cloud.eu.llamaindex.ai` to your `.env`; North America accounts (default) need no change.
+
 ## Notes
 
 - Items without a local page render (e.g. DOCX, PPTX) still return parsed markdown and item data, just without the visual overlay.

@@ -9,9 +9,12 @@ import requests
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
-load_dotenv()
+ENV_FILES = list(dict.fromkeys([Path(__file__).resolve().parent / ".env", Path.cwd() / ".env"]))
+for env_file in ENV_FILES:
+    if env_file.is_file():
+        load_dotenv(env_file)
 
-API_BASE = "https://api.cloud.llamaindex.ai"
+API_BASE = os.environ.get("LLAMA_API_BASE", "https://api.cloud.llamaindex.ai").rstrip("/")
 API_KEY = os.environ.get("LLAMA_CLOUD_API_KEY") or os.environ.get("LLAMA_PARSE_API_KEY")
 TIERS = ("agentic", "cost_effective")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
@@ -22,6 +25,7 @@ RENDER_DIR.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
+app.logger.info("LlamaParse API key: %s", "configured" if API_KEY else "NOT configured (set LLAMA_CLOUD_API_KEY)")
 
 
 class ParseError(Exception):
@@ -58,7 +62,14 @@ def parse_document(file_bytes, filename, tier):
         upload.raise_for_status()
     except requests.HTTPError as exc:
         detail = exc.response.text if exc.response is not None else str(exc)
-        raise ParseError(f"LlamaParse upload failed: {detail}") from exc
+        hint = ""
+        if "invalid api key" in detail.lower() or "region" in detail.lower():
+            hint = (
+                " Your key may belong to a different region: North America keys use "
+                "https://api.cloud.llamaindex.ai, Europe keys use https://api.cloud.eu.llamaindex.ai "
+                "(set LLAMA_API_BASE in .env to match the region of your cloud.llamaindex.ai account)."
+            )
+        raise ParseError(f"LlamaParse upload failed: {detail}{hint}") from exc
     job_id = upload.json()["id"]
     job = wait_for_job(job_id)
     if job.get("status") != "COMPLETED":
@@ -128,10 +139,24 @@ def index():
     return render_template("index.html")
 
 
+@app.get("/api/status")
+def status():
+    return jsonify(
+        api_key_configured=bool(API_KEY),
+        api_base=API_BASE,
+        env_files_found=[str(path) for path in ENV_FILES if path.is_file()],
+    )
+
+
 @app.post("/api/parse")
 def parse():
     if not API_KEY:
-        return jsonify(error="Missing API key. Set LLAMA_CLOUD_API_KEY in the environment or a .env file."), 500
+        checked = ", ".join(str(path) for path in ENV_FILES)
+        return jsonify(error=(
+            "Missing API key. Set the LLAMA_CLOUD_API_KEY environment variable, or create a file named "
+            f"exactly '.env' (not '.env.txt') next to app.py containing 'LLAMA_CLOUD_API_KEY=your_key', "
+            f"then restart the server. Checked locations: {checked}."
+        )), 500
     file = request.files.get("file")
     if file is None or not file.filename:
         return jsonify(error="No file uploaded."), 400
@@ -144,8 +169,8 @@ def parse():
         images = render_pages(file_bytes, file.filename, data["job"]["id"])
     except ParseError as exc:
         return jsonify(error=str(exc)), 502
-    except requests.HTTPError as exc:
-        return jsonify(error=f"LlamaParse request failed: {exc}"), 502
+    except requests.RequestException as exc:
+        return jsonify(error=f"Could not complete the LlamaParse request: {exc}"), 502
     return jsonify(normalize_result(data, images))
 
 
