@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OCRia-1.7 Doc Parser</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>OCRia-1.7 Doc Parser</h1>
+    <p>Document parsing with LlamaParse <strong>OCRia-1.7</strong>: upload a document, get clean markdown and bounding-box grounding over the original page renders.</p>
+  </header>
+  <main>
+    <section class="card">
+      <h2>1. Upload a document</h2>
+      <form id="parse-form">
+        <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.pptx,.xlsx,.html" required />
+        <fieldset>
+          <legend>Tier (OCRia-1.7)</legend>
+          <label><input type="radio" name="tier" value="agentic" checked /> Agentic &mdash; OCRia-1.7-4B &middot; 10 credits/page</label>
+          <label><input type="radio" name="tier" value="cost_effective" /> Cost Effective &mdash; OCRia-1.7-2B &middot; 3 credits/page</label>
+        </fieldset>
+        <button type="submit" id="parse-button">Parse document</button>
+      </form>
+      <p id="status" class="status" hidden></p>
+    </section>
+    <section id="results" hidden>
+      <h2>2. Results</h2>
+      <p id="result-meta" class="meta"></p>
+      <div id="pages" class="pages"></div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
